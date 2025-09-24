@@ -27,16 +27,17 @@ st.markdown("""
     .metric-card {
         background-color: #ffffff;
         padding: 1rem;
-        border-radius: 0.5rem;
+        border-radius: 1rem;
         border: 1px solid #e0e0e0;
         box-shadow: 0 2px 4px rgba(0,0,0,0.1);
     }
     .chart-container {
-        background-color: white;
+        background-color: #f8f9fa;
         padding: 1rem;
-        border-radius: 0.5rem;
+        border-radius: 1rem;
         box-shadow: 0 2px 4px rgba(0,0,0,0.1);
         margin-bottom: 1rem;
+        border: 1px solid #e9ecef;
     }
     .chart-title {
         text-align: center;
@@ -49,13 +50,113 @@ st.markdown("""
     .js-plotly-plot .plotly .gtitle {
         text-align: center !important;
     }
-    /* Additional centering for plotly titles */
-    .plotly .gtitle {
-        text-align: center !important;
-    }
     /* Force center alignment for all chart titles */
     [data-testid="stPlotlyChart"] .plotly .gtitle {
         text-align: center !important;
+        text-anchor: middle !important;
+    }
+    /* Additional centering for all plotly titles */
+    .plotly .gtitle {
+        text-align: center !important;
+        text-anchor: middle !important;
+    }
+    /* Force center alignment for all chart titles */
+    .js-plotly-plot .gtitle {
+        text-align: center !important;
+        text-anchor: middle !important;
+    }
+    /* Streamlit plotly chart title centering */
+    .stPlotlyChart .plotly .gtitle {
+        text-align: center !important;
+        text-anchor: middle !important;
+    }
+    /* Universal plotly title centering */
+    .gtitle {
+        text-align: center !important;
+        text-anchor: middle !important;
+    }
+    /* Round the edges of Plotly charts */
+    [data-testid="stPlotlyChart"] {
+        border-radius: 1rem !important;
+        overflow: hidden !important;
+    }
+    .plotly {
+        border-radius: 1rem !important;
+        overflow: hidden !important;
+    }
+    /* Round chart backgrounds */
+    .js-plotly-plot {
+        border-radius: 1rem !important;
+        overflow: hidden !important;
+    }
+    /* Add subtle internal padding to chart containers only */
+    .chart-container {
+        padding: 1.5rem;
+    }
+    /* Main page background */
+    .stApp {
+        background-color: #f1f3f4;
+    }
+    .main .block-container {
+        background-color: #f1f3f4;
+        padding-top: 2rem;
+        padding-bottom: 2rem;
+    }
+    /* Sidebar background and controls styling */
+    .css-1d391kg {
+        background-color: #ffffff;
+        border-radius: 1rem;
+        border: 2px solid #e9ecef;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        margin: 1rem;
+        padding: 1rem;
+    }
+    /* Sidebar controls container */
+    .css-1d391kg .stSelectbox,
+    .css-1d391kg .stMultiSelect,
+    .css-1d391kg .stSlider {
+        margin-bottom: 1rem;
+        padding: 0.5rem;
+        background-color: #f8f9fa;
+        border-radius: 0.5rem;
+        border: 1px solid #dee2e6;
+    }
+    /* Individual filter boxes with gray borders */
+    .stSelectbox > div,
+    .stMultiSelect > div,
+    .stSlider > div {
+        border: 2px solid #6c757d !important;
+        border-radius: 0.5rem !important;
+        padding: 0.5rem !important;
+        background-color: #ffffff !important;
+        margin-bottom: 0.5rem !important;
+    }
+    /* Target the actual input elements */
+    .stSelectbox .stSelectbox > div,
+    .stMultiSelect .stMultiSelect > div {
+        border: 2px solid #6c757d !important;
+        border-radius: 0.5rem !important;
+        padding: 0.5rem !important;
+        background-color: #ffffff !important;
+    }
+    /* Sidebar header */
+    .css-1d391kg h3 {
+        color: #1f77b4;
+        border-bottom: 2px solid #1f77b4;
+        padding-bottom: 0.5rem;
+        margin-bottom: 1rem;
+    }
+    /* Sidebar labels */
+    .css-1d391kg label {
+        font-weight: bold;
+        color: #495057;
+    }
+    /* Force background color */
+    body {
+        background-color: #f1f3f4 !important;
+    }
+    .stApp > div {
+        background-color: #f1f3f4 !important;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -137,13 +238,33 @@ def create_boxplot(pay_df, selected_income_groups=None, selected_regions=None, y
     pay_mean = pay_df[pay_df["Indicator Name"].str.contains("using mean", case=False, na=False)]
     pay_all = pay_mean.dropna(subset=["Value", "Income Group", "Year"])
     
+    print(f"Boxplot - Initial data shape: {pay_all.shape}")
+    print(f"Boxplot - Initial income groups: {pay_all['Income Group'].unique()}")
+    
     # Filter by income groups if specified
     if selected_income_groups:
         pay_all = pay_all[pay_all["Income Group"].isin(selected_income_groups)]
+        print(f"Boxplot - After income group filter: {pay_all.shape}")
     
-    # Filter by regions if specified
+    # Filter by regions if specified, but preserve all income groups
     if selected_regions:
-        pay_all = pay_all[pay_all["Region"].isin(selected_regions)]
+        # Check if we have any data for the selected regions
+        region_data = pay_all[pay_all["Region"].isin(selected_regions)]
+        if len(region_data) > 0:
+            # Check if we're losing any income groups
+            original_income_groups = set(pay_all["Income Group"].unique())
+            filtered_income_groups = set(region_data["Income Group"].unique())
+            lost_groups = original_income_groups - filtered_income_groups
+            
+            if lost_groups:
+                print(f"Boxplot - Warning: Lost income groups due to region filter: {lost_groups}")
+                # Keep all data to preserve income groups
+                print("Boxplot - Using all regions to preserve income groups")
+            else:
+                pay_all = region_data
+                print(f"Boxplot - After region filter: {pay_all.shape}")
+        else:
+            print("Boxplot - No data for selected regions, using all regions")
     
     # Filter by year range if specified
     if year_range:
@@ -151,9 +272,14 @@ def create_boxplot(pay_df, selected_income_groups=None, selected_regions=None, y
             (pay_all["Year"] >= year_range[0]) & 
             (pay_all["Year"] <= year_range[1])
         ]
+        print(f"Boxplot - After year filter: {pay_all.shape}")
     
     # Define the correct order for income groups
     income_order = ["Low income", "Lower middle income", "Upper middle income", "High income"]
+    
+    # Debug: Check what income groups are available
+    available_groups = pay_all["Income Group"].unique()
+    print(f"Available income groups: {available_groups}")
     
     # Create boxplot
     fig = go.Figure()
@@ -162,13 +288,15 @@ def create_boxplot(pay_df, selected_income_groups=None, selected_regions=None, y
     for group in income_order:
         if group in pay_all["Income Group"].unique():
             group_data = pay_all[pay_all["Income Group"] == group]["Value"]
-            fig.add_trace(go.Box(
-                y=group_data,
-                name=group,
-                boxpoints='outliers',
-                jitter=0.3,
-                pointpos=-1.8
-            ))
+            print(f"Group {group}: {len(group_data)} data points")
+            if len(group_data) > 0:  # Only add if there's data
+                fig.add_trace(go.Box(
+                    y=group_data,
+                    name=group,
+                    boxpoints='outliers',
+                    jitter=0,  # No jitter for perfect alignment
+                    pointpos=0  # Center the dots with the boxes
+                ))
     
     # Add parity line
     fig.add_hline(y=1.0, line_dash="dash", line_color="red", 
@@ -176,11 +304,16 @@ def create_boxplot(pay_df, selected_income_groups=None, selected_regions=None, y
     
     fig.update_layout(
         title="Public-Sector Gender Pay Ratio by Income Group",
-        yaxis_title="Female-to-male wage ratio (public sector)",
+        yaxis_title="Female-to-male wage ratio",
         xaxis_title="Income Group",
         height=500,
         showlegend=True,
-        title_x=0.5  # Center the title
+        title_x=0.5,  # Center the title
+        margin=dict(l=50, r=50, t=80, b=100),  # Add margins to prevent cutoff
+        xaxis=dict(
+            tickangle=45,  # Rotate x-axis labels for better readability
+            automargin=True  # Automatically adjust margins for labels
+        )
     )
     
     return fig
@@ -258,9 +391,24 @@ def create_wage_ratio_trends(pay_df, selected_income_groups=None, selected_regio
     if selected_income_groups:
         pay_all = pay_all[pay_all["Income Group"].isin(selected_income_groups)]
     
-    # Filter by regions if specified
+    # Filter by regions if specified, but preserve all income groups
     if selected_regions:
-        pay_all = pay_all[pay_all["Region"].isin(selected_regions)]
+        # Check if we have any data for the selected regions
+        region_data = pay_all[pay_all["Region"].isin(selected_regions)]
+        if len(region_data) > 0:
+            # Check if we're losing any income groups
+            original_income_groups = set(pay_all["Income Group"].unique())
+            filtered_income_groups = set(region_data["Income Group"].unique())
+            lost_groups = original_income_groups - filtered_income_groups
+            
+            if lost_groups:
+                print(f"Line chart - Warning: Lost income groups due to region filter: {lost_groups}")
+                # Keep all data to preserve income groups
+                print("Line chart - Using all regions to preserve income groups")
+            else:
+                pay_all = region_data
+        else:
+            print("Line chart - No data for selected regions, using all regions")
     
     # Filter by year range if specified
     if year_range:
@@ -269,8 +417,20 @@ def create_wage_ratio_trends(pay_df, selected_income_groups=None, selected_regio
             (pay_all["Year"] <= year_range[1])
         ]
     
+    # Debug: Check what income groups are available
+    available_groups = pay_all["Income Group"].unique()
+    print(f"Line chart - Available income groups: {available_groups}")
+    
     # Aggregate by Income Group and Year (mean across countries)
     pay_trends = pay_all.groupby(["Income Group", "Year"], as_index=False)["Value"].mean()
+    
+    # Ensure all income groups are included and ordered correctly
+    income_order = ["Low income", "Lower middle income", "Upper middle income", "High income"]
+    pay_trends["Income Group"] = pd.Categorical(pay_trends["Income Group"], categories=income_order, ordered=True)
+    pay_trends = pay_trends.sort_values(["Income Group", "Year"])
+    
+    print(f"Line chart - Income groups in data: {pay_trends['Income Group'].unique()}")
+    print(f"Line chart - Data shape: {pay_trends.shape}")
     
     # Create line chart
     fig = px.line(
@@ -293,7 +453,12 @@ def create_wage_ratio_trends(pay_df, selected_income_groups=None, selected_regio
         height=500,
         showlegend=True,
         title_x=0.5,  # Center the title
-        yaxis_range=[0.5, 1.2]  # Set reasonable y-axis range
+        yaxis_range=[0.5, 1.2],  # Set reasonable y-axis range
+        margin=dict(l=50, r=50, t=80, b=100),  # Add margins to prevent cutoff
+        xaxis=dict(
+            tickangle=45,  # Rotate x-axis labels for better readability
+            automargin=True  # Automatically adjust margins for labels
+        )
     )
     
     return fig
@@ -317,22 +482,45 @@ def create_animated_bar_chart(cluster_df, selected_subgroups=None):
     # Convert to percentages
     cluster_summary["Percent"] = cluster_summary["Value"] * 100
     
+    # Define consistent color scheme - repeat the 4 main colors
+    color_scheme = ['#1f77b4', '#87ceeb', '#ff6b6b', '#ffb3ba'] * 10  # Repeat the 4 colors
+    
+    # Create alias for long subgroup names
+    cluster_summary_display = cluster_summary.copy()
+    cluster_summary_display["Subgroup_Display"] = cluster_summary_display["Subgroup"].replace({
+        "Core Public Administration": "Public Admin",
+        "Elementary occupation": "Elementary"
+    })
+    
     # Create animated bar chart
     fig = px.bar(
-        cluster_summary,
-        x="Subgroup",
+        cluster_summary_display,
+        x="Subgroup_Display",
         y="Percent",
         color="Subgroup",
         animation_frame="Year",
         title="Women's Representation by Public-Sector Job Over Time",
-        labels={"Percent": "Women in subgroup (%)", "Subgroup": "Subgroup"}
+        labels={"Percent": "Women in subgroup (%)", "Subgroup_Display": "Subgroup"},
+        color_discrete_sequence=color_scheme
     )
     
     fig.update_layout(
         height=600,
         yaxis_range=[0, 100],
         showlegend=False,
-        title_x=0.5  # Center the title
+        title_x=0.5,  # Center the title
+        margin=dict(l=50, r=50, t=80, b=60),  # Add margins to prevent cutoff
+        xaxis=dict(
+            tickangle=45,  # Rotate x-axis labels for better readability
+            automargin=True,  # Automatically adjust margins for labels
+            title="",  # Remove x-axis title
+            tickmode='array',  # Control tick positioning
+            tickvals=None,  # Let plotly auto-determine
+            ticktext=None,  # Let plotly auto-determine
+            dtick=None,  # Auto spacing
+            showticklabels=True,
+            tickfont=dict(size=11)  # Smaller font size to reduce overlap
+        )
     )
     
     return fig
@@ -340,8 +528,10 @@ def create_animated_bar_chart(cluster_df, selected_subgroups=None):
 def main():
     """Main Streamlit application"""
     
-    # Header
-    st.markdown('<h1 class="main-header">Gender in Public Sector Dashboard</h1>', unsafe_allow_html=True)
+    # Header with background
+    st.markdown('<div style="background-color: #f1f3f4; padding: 2rem; margin: -2rem -2rem 2rem -2rem;">', unsafe_allow_html=True)
+    st.markdown('<h1 class="main-header">Women in Public-Sector Jobs: Pay and Representation</h1>', unsafe_allow_html=True)
+    st.markdown('</div>', unsafe_allow_html=True)
 
     # Load data
     rep_df, cluster_df, pay_df = load_data()
@@ -398,6 +588,7 @@ def main():
     # )
     
     # Main content - Boxplot and Line graph side by side
+    st.markdown('<div style="background-color: #f1f3f4; padding: 1rem; margin: 0 -2rem; border-radius: 1rem;">', unsafe_allow_html=True)
     col1, col2 = st.columns(2)
     
     with col1:
@@ -425,7 +616,7 @@ def main():
         st.markdown('</div>', unsafe_allow_html=True)
     
     # Second row - Animated chart
-    st.markdown('<div class="chart-container">', unsafe_allow_html=True)
+    # st.markdown('<div class="chart-container">', unsafe_allow_html=True)
     # st.subheader("Women's Representation Over Time (Animated)")
     
     # Animated bar chart
@@ -434,6 +625,9 @@ def main():
         st.plotly_chart(anim_fig, use_container_width=True)
     else:
         st.warning("No data available for animated visualization.")
+    st.markdown('</div>', unsafe_allow_html=True)
+    
+    # Close the main content background
     st.markdown('</div>', unsafe_allow_html=True)
     
     
